@@ -1,129 +1,68 @@
-apply plugin: 'com.android.library'
+import com.vanniktech.maven.publish.DeploymentValidation
+
+plugins {
+    id 'com.android.library'
+    id 'com.vanniktech.maven.publish' version '0.37.0'
+}
+
+group = 'io.github.voctex'
+version = providers.gradleProperty('releaseVersion').getOrElse('2.0.0')
 
 android {
-    compileSdkVersion 25
-    buildToolsVersion "25.0.3"
-    resourcePrefix "vt_" // 随意命名
+    namespace = 'com.voctex.banner'
+    compileSdk = 37
 
     defaultConfig {
-        minSdkVersion 14
-        targetSdkVersion 25
-        versionCode 2
-        versionName "1.0.1"
-
+        minSdk = 24
     }
-    buildTypes {
-        release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-        }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    testOptions {
+        unitTests.includeAndroidResources = true
     }
 }
 
 dependencies {
-    compile fileTree(include: ['*.jar'], dir: 'libs')
-    compile 'com.android.support:support-v4:25.0.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.18.1'
 
+    api 'androidx.viewpager:viewpager:1.1.0'
+    implementation 'androidx.core:core:1.20.0'
 }
 
-//--------------------------------------------------------------------------------------------------
-
-//插件
-apply plugin: 'com.github.dcendents.android-maven'
-apply plugin: 'com.jfrog.bintray'
-
-def siteUrl = 'https://github.com/voctex/VtBanner'    // Git项目主页
-def gitUrl = 'https://github.com/voctex/VtBanner.git' // Git仓库url
-
-Properties properties = new Properties()
-properties.load(project.rootProject.file('local.properties').newDataInputStream())
-
-version = "1.0.7" //发布版本号
-group = "com.voctex.banner" //最终引用形式，如compile 'com.voctex.banner:banner:1.0.5'，其中banner在后面配置
-
-
-bintray {
-    user = properties.getProperty("bintray.user")
-    key = properties.getProperty("bintray.apikey")
-    pkg {
-        repo = 'maven'//自己创建的仓库名字，要跟Bintray上创建的仓库一样
-        name = 'vtbanner'//上传到JCenter的名字,最终引用的名字
-        websiteUrl = siteUrl
-        vcsUrl = gitUrl //这个好像是必须的，我尝试过传空字符串好像是不成功的
-        licenses = ['MIT']//不能随便写，只能是仓库创建时选择的license type
-//        userOrg = 'mumusalibrary' //自己创建的organization名称
-        publish = true // 是否是公开项目，公开别人可以引用
-
-        version {
-//            name = ''//版本名，上面好像已经有配置了
-            desc = 'little fix'//描述，自己定义
-            released  = new Date()
-//            vcsTag = 'v'
-            attributes = ['gradle-plugin': 'com.use.less:com.use.less.gradle:gradle-useless-plugin']
-        }
+mavenPublishing {
+    // 只有显式开启发布时才配置远程仓库和签名，本地构建无需密钥。
+    if (providers.gradleProperty("centralRelease").getOrElse("false").toBoolean()) {
+        publishToMavenCentral(false, DeploymentValidation.PUBLISHED)
+        signAllPublications()
     }
-    configurations = ['archives']
-}
+    coordinates(project.group.toString(), 'banner', project.version.toString())
 
-
-install {
-    repositories.mavenInstaller {
-        // This generates POM.xml with proper parameters
-        pom {
-            project {
-                packaging 'aar'
-                // Add your description here
-                name 'Android Banner'//项目名
-                description 'open library.'//项目描述
-                url siteUrl
-                // Set your license
-                licenses {
-                    license {
-                        name 'MIT' //和之前自己定义的协议一致
-                        url 'https://raw.githubusercontent.com/minggo620/Pluto-Android/master/LICENSE'
-                    }
-                }
-                developers {
-                    developer {
-                        id 'voctex'        //填写bintray或者github的用户名，这里我填的是我的github名
-                        name 'jreproxy'         //姓名，这里我填的是Bintray上的昵称
-                        email 'voctex@aliyun.com'//邮箱
-                    }
-                }
-                scm {
-                    connection gitUrl
-                    developerConnection gitUrl
-                    url siteUrl
-                }
+    pom {
+        name = 'VtBanner'
+        description = 'AndroidX banner carousel with swipe gestures and automatic playback.'
+        url = 'https://github.com/voctex/VtBanner'
+        licenses {
+            license {
+                name = 'MIT'
+                url = 'https://opensource.org/licenses/MIT'
             }
         }
-    }
-}
-task sourcesJar(type: Jar) {
-    from android.sourceSets.main.java.srcDirs
-    classifier = 'sources'
-}
-task javadoc(type: Javadoc) {
-    failOnError false //必须添加以免出错
-    source = android.sourceSets.main.java.srcDirs
-    classpath += project.files(android.getBootClasspath().join(File.pathSeparator))
-}
-task javadocJar(type: Jar, dependsOn: javadoc) {
-    classifier = 'javadoc'
-    from javadoc.destinationDir
-}
-artifacts {
-    archives javadocJar
-    archives sourcesJar
-}
-
-javadoc {
-    options{
-        //如果你的项目里面有中文注释的话，必须将格式设置为UTF-8，不然会出现乱码
-        encoding "UTF-8"
-        charSet 'UTF-8'
-        author true
-        version true
-        links "http://docs.oracle.com/javase/7/docs/api"
+        developers {
+            developer {
+                id = 'voctex'
+                name = 'Voctex.Chen'
+                url = 'https://github.com/voctex'
+            }
+        }
+        scm {
+            url = 'https://github.com/voctex/VtBanner'
+            connection = 'scm:git:https://github.com/voctex/VtBanner.git'
+            developerConnection = 'scm:git:ssh://git@github.com/voctex/VtBanner.git'
+        }
     }
 }

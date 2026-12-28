@@ -1,11 +1,10 @@
 package com.voctex.banner;
 
 import android.content.Context;
-import android.support.v4.view.ViewPager;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 
-import java.lang.reflect.Field;
+import androidx.viewpager.widget.ViewPager;
 
 /**
  * Created by Voctex on 2016/10/26.
@@ -32,42 +31,15 @@ public class BannerViewPager extends ViewPager {
     }
 
 
+    /** 仅在允许滑动时将触摸事件交给 ViewPager，返回是否消费事件。 */
     @Override
-    protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        /**
-         * 坑，解决在RecyclerView中使用的bug
-         * 设ViewPager中有3张照片
-         * 当ViewPager滑动一遍之后，向下滑动RecyclerView列表
-         * 直到完全隐藏此ViewPager，并执行了onDetachedFromWindow
-         * 再回来时，将会出现bug，第一次滑动时没有动画效果，并且，经常出现view没有加载的情况
-         */
-        try {
-            Field mFirstLayout = ViewPager.class.getDeclaredField("mFirstLayout");
-            mFirstLayout.setAccessible(true);
-            mFirstLayout.set(this, false);
-            getAdapter().notifyDataSetChanged();
-            setCurrentItem(getCurrentItem());
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+    public boolean onTouchEvent(MotionEvent event) {
+        return canScroll && super.onTouchEvent(event);
     }
 
+    /** 单图时不拦截子视图手势，多图时由 ViewPager 判断是否拦截。 */
     @Override
-    public boolean onTouchEvent(MotionEvent arg0) {
-            /* return false;//super.onTouchEvent(arg0); */
-        if (!canScroll)
-            return false;
-        else
-            return super.onTouchEvent(arg0);
+    public boolean onInterceptTouchEvent(MotionEvent event) {
+        return canScroll && super.onInterceptTouchEvent(event);
     }
-
-    @Override
-    public boolean onInterceptTouchEvent(MotionEvent arg0) {
-        if (!canScroll)
-            return false;
-        else
-            return super.onInterceptTouchEvent(arg0);
-    }
-
 }

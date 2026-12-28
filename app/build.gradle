@@ -1,43 +1,28 @@
-apply plugin: 'com.android.application'
+plugins {
+    id 'com.android.application'
+}
 
 android {
-    compileSdkVersion 24
-    buildToolsVersion "24.0.2"
+    namespace = 'com.voctex.banners'
+    compileSdk = 37
+
     defaultConfig {
-        applicationId "com.voctex.banner"
-        minSdkVersion 15
-        targetSdkVersion 24
-        versionCode 1
-        versionName "1.0"
-
-        multiDexEnabled true
-
-        testInstrumentationRunner "android.support.test.runner.AndroidJUnitRunner"
-    }
-    buildTypes {
-        release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-        }
+        applicationId = 'com.voctex.banner'
+        minSdk = 24
+        targetSdk = 37
+        versionCode = 10
+        versionName = '1.1.0'
     }
 
-    //有引用aar文件的话，需要加入这一句
-    repositories {
-        flatDir {
-            dirs 'libs/aars'
-        }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 }
 
 dependencies {
-    compile fileTree(include: ['*.jar'], dir: 'libs')
-    androidTestCompile('com.android.support.test.espresso:espresso-core:2.2.2', {
-        exclude group: 'com.android.support', module: 'support-annotations'
-    })
-    compile 'com.android.support:appcompat-v7:24.2.1'
-    compile 'com.android.support:design:24.2.1'
-    testCompile 'junit:junit:4.12'
-    compile project(':banner')
-    compile 'com.github.bumptech.glide:glide:3.7.0'
-
+    implementation project(':banner')
+    implementation 'androidx.appcompat:appcompat:1.8.0'
+    implementation 'com.github.bumptech.glide:glide:5.0.10'
+    testImplementation 'junit:junit:4.13.2'
 }

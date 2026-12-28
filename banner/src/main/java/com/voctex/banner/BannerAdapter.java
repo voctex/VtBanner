@@ -1,14 +1,12 @@
 package com.voctex.banner;
 
 import android.content.Context;
-import android.support.v4.view.PagerAdapter;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 
+import androidx.viewpager.widget.PagerAdapter;
 
-//import com.voctex.banners.bean.BannerEntity;
 import com.voctex.banner.interfac.IBannerEntity;
 import com.voctex.banner.interfac.OnBannerClickListener;
 import com.voctex.banner.interfac.OnBannerImgShowListener;
@@ -16,81 +14,71 @@ import com.voctex.banner.interfac.OnBannerImgShowListener;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Created by voctex on 2016/7/22.
- * banner的适配器
- */
+/** 只为 ViewPager 当前需要的页面创建图片视图。 */
 public class BannerAdapter extends PagerAdapter {
+    private final Context context;
+    private final List<IBannerEntity> pages;
+    private final OnBannerImgShowListener loader;
+    private OnBannerClickListener clickListener;
 
-    /**
-     * 装ImageView数组
-     */
-    private List<ImageView> imgList = new ArrayList<>();
-    private OnBannerClickListener onBannerClickListener;
-
-    public BannerAdapter(Context mContext, final List<IBannerEntity> mlist, OnBannerImgShowListener callBack) {
-        imgList.clear();
-        for (int i = 0; i < mlist.size(); i++) {
-            IBannerEntity entity = mlist.get(i);
-            final int position = i;
-            ImageView img = new ImageView(mContext);
-            img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            img.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.MATCH_PARENT));
-            img.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    if (onBannerClickListener != null) {
-                        onBannerClickListener.onBannerClick(position - 1, mlist.get(position));
-                    }
-                }
-            });
-//            if (entity.getAdImg() == null && entity.getAdResId() != 0) {
-//                img.setImageResource(entity.getAdResId());
-//            } else {
-
-                //回调到最上层，让上层模块自己选择图片加载框架加载网络图片
-                if (callBack != null) {
-                    callBack.onBannerShow(mlist.get(i).getBannerImgUrlStr(), img);
-                }
-//            }
-            imgList.add(img);
-        }
+    /** 保存视图上下文、页面快照（多图包含首尾占位页）和图片加载回调。 */
+    public BannerAdapter(Context context, List<IBannerEntity> pages, OnBannerImgShowListener loader) {
+        this.context = context;
+        this.pages = new ArrayList<>(pages);
+        this.loader = loader;
     }
 
+    /** 将含占位页的位置换算为从零开始的数据下标，单图没有占位页。 */
+    int dataIndex(int position) {
+        if (pages.size() <= 2) {
+            return position;
+        }
+        if (position == 0) {
+            return pages.size() - 3;
+        }
+        return position == pages.size() - 1 ? 0 : position - 1;
+    }
+
+    /** 从容器移除已离开缓存范围的页面，释放点击监听。 */
     @Override
     public void destroyItem(ViewGroup container, int position, Object object) {
-        container.removeView(imgList.get(position));
-
+        View page = (View) object;
+        page.setOnClickListener(null);
+        container.removeView(page);
     }
 
-    /**
-     * 载入图片进去，用当前的position 除以 图片数组长度取余数是关键
-     */
+    /** 创建指定位置的图片页，绑定真实数据下标并返回加入容器的视图。 */
     @Override
     public Object instantiateItem(ViewGroup container, int position) {
-        ImageView img = imgList.get(position);
-        container.addView(img);
-        return imgList.get(position);
+        IBannerEntity entity = pages.get(position);
+        ImageView image = new ImageView(context);
+        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        image.setOnClickListener(view -> {
+            if (clickListener != null) {
+                clickListener.onBannerClick(dataIndex(position), entity);
+            }
+        });
+        if (loader != null) {
+            loader.onBannerShow(entity.getBannerImgUrlStr(), image);
+        }
+        container.addView(image);
+        return image;
     }
 
-    @Override
-    public void setPrimaryItem(ViewGroup container, int position, Object object) {
-        super.setPrimaryItem(container, position, object);
-    }
-
-
+    /** 返回包含占位页的总页数。 */
     @Override
     public int getCount() {
-        return imgList.size();
+        return pages.size();
     }
 
+    /** 判断视图是否为指定的页面对象。 */
     @Override
     public boolean isViewFromObject(View view, Object object) {
         return view == object;
     }
 
-    void setOnBannerClickListener(OnBannerClickListener onBannerClickListener) {
-        this.onBannerClickListener = onBannerClickListener;
+    /** 更新所有页面共用的点击回调，传 null 可移除。 */
+    void setOnBannerClickListener(OnBannerClickListener listener) {
+        clickListener = listener;
     }
 }

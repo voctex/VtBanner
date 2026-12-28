@@ -1,10 +1,9 @@
 package com.voctex.banner;
 
-import android.annotation.TargetApi;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.support.v4.content.ContextCompat;
+import androidx.core.content.ContextCompat;
 import android.util.AttributeSet;
 import android.view.View;
 
@@ -23,14 +22,14 @@ public class BannerPoint extends View {
 
     private boolean isSelect = false;
 
+    /** 使用默认样式创建指示点。 */
     public BannerPoint(Context context) {
         this(context, null);
-        initView();
     }
 
+    /** 根据布局属性创建指示点，统一由三参数构造方法初始化画笔。 */
     public BannerPoint(Context context, AttributeSet attrs) {
         this(context, attrs, 0);
-        initView();
     }
 
     public BannerPoint(Context context, AttributeSet attrs, int defStyleAttr) {
@@ -38,7 +37,7 @@ public class BannerPoint extends View {
         initView();
     }
 
-    @TargetApi(21)
+    /** 使用指定上下文、布局属性、默认样式属性和样式资源创建视图。 */
     public BannerPoint(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) {
         super(context, attrs, defStyleAttr, defStyleRes);
         initView();

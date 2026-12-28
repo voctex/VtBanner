@@ -1,8 +1,6 @@
 package com.voctex.banner;
 
-import android.annotation.TargetApi;
 import android.content.Context;
-import android.os.Build;
 import android.util.AttributeSet;
 import android.widget.LinearLayout;
 
@@ -26,14 +24,15 @@ public class BannerPointLayout extends LinearLayout {
         initView();
     }
 
-    @TargetApi(value = Build.VERSION_CODES.LOLLIPOP)
+    /** 使用指定上下文、布局属性、默认样式属性和样式资源创建视图。 */
     public BannerPointLayout(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) {
         super(context, attrs, defStyleAttr, defStyleRes);
         initView();
     }
 
     private int pointCount = 0;
-    private int beforeIndex;
+    private Integer lightColor;
+    private int dimColor;
     private int currentIndex;
 
     private int pointRadius = 3;
@@ -44,7 +43,7 @@ public class BannerPointLayout extends LinearLayout {
     }
 
     /**
-     * 根据给的半径和内边距来生成点的view
+     * 按半径和内边距（dp）调整指示点大小，保留选中状态
      */
     void setPointSize(int pointRadius, int pointPadding) {
         this.pointRadius = pointRadius;
@@ -56,52 +55,46 @@ public class BannerPointLayout extends LinearLayout {
                 params.width = dip2px(pointViewWidth);
                 params.height = dip2px(pointViewWidth);
                 bannerPoint.setLayoutParams(params);
-                bannerPoint.setPoint(false, dip2px(pointRadius));
+                bannerPoint.setPoint(i == currentIndex, dip2px(pointRadius));
 
             }
         }
     }
 
-    /**
-     * 根据数量来生成点的数量
-     */
+    /** 重建指定数量的指示点，清空旧选择并恢复自定义颜色。 */
     void setPointCount(int pointCount) {
-        if (pointCount > 0) {
-            this.pointCount = pointCount;
-            this.removeAllViews();
-            for (int i = 0; i < pointCount; i++) {
-                BannerPoint point = new BannerPoint(getContext());
-                LayoutParams params = new LayoutParams(dip2px(pointViewWidth), dip2px(pointViewWidth));
-                point.setLayoutParams(params);
-                point.setPoint(false, dip2px(pointRadius));
-                this.addView(point);
-            }
-        }
-
-    }
-
-    /**
-     * 设置当前位置的视图和点的方法
-     */
-    void setPosition(int position) {
-        BannerPoint beforePoint = (BannerPoint) getChildAt(beforeIndex);
-        beforePoint.setSelect(false);
-        this.beforeIndex = position;
-        BannerPoint point = (BannerPoint) getChildAt(position);
-        point.setSelect(true);
-    }
-
-    /**
-     * 设置点的颜色
-     */
-    void setPointColor(int lightColor, int dimColor) {
+        removeAllViews();
+        this.pointCount = pointCount;
+        currentIndex = 0;
+        int size = dip2px(pointViewWidth);
         for (int i = 0; i < pointCount; i++) {
-            BannerPoint point = (BannerPoint) getChildAt(i);
-            point.setPointColor(lightColor, dimColor);
+            BannerPoint point = new BannerPoint(getContext());
+            point.setPoint(i == 0, dip2px(pointRadius));
+            if (lightColor != null) {
+                point.setPointColor(lightColor, dimColor);
+            }
+            addView(point, new LayoutParams(size, size));
         }
     }
 
+    /** 切换到指定数据下标，忽略重复选择和越界回调。 */
+    void setPosition(int position) {
+        if (position < 0 || position >= pointCount || position == currentIndex) {
+            return;
+        }
+        ((BannerPoint) getChildAt(currentIndex)).setSelect(false);
+        currentIndex = position;
+        ((BannerPoint) getChildAt(position)).setSelect(true);
+    }
 
+    /** 保存并应用选中和未选中颜色，允许先设置颜色再绑定数据。 */
+    void setPointColor(int lightColor, int dimColor) {
+        this.lightColor = lightColor;
+        this.dimColor = dimColor;
+        for (int i = 0; i < pointCount; i++) {
+            ((BannerPoint) getChildAt(i)).setPointColor(lightColor, dimColor);
+        }
+    }
     /**
      * 将dip或dp值转换为px值，保证尺寸大小不变
      *

@@ -1,26 +1,20 @@
 package com.voctex.banner;
 
-import android.annotation.SuppressLint;
-import android.annotation.TargetApi;
 import android.content.Context;
-import android.os.Build;
-import android.os.Handler;
-import android.os.Message;
-import android.support.v4.view.ViewPager;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
+import android.view.View;
 import android.widget.FrameLayout;
 
-//import com.voctex.banners.bean.BannerEntity;
+import androidx.viewpager.widget.ViewPager;
+
 import com.voctex.banner.interfac.IBannerEntity;
 import com.voctex.banner.interfac.OnBannerClickListener;
 import com.voctex.banner.interfac.OnBannerImgShowListener;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Timer;
-import java.util.TimerTask;
-
 
 /**
  * Created by Voctex on 2016/8/14.
@@ -30,9 +24,17 @@ public class BannerLayout extends FrameLayout implements ViewPager.OnPageChangeL
 
     private BannerViewPager viewPager;
     private BannerPointLayout bannerPointLayout;
-    private int currentPosition;
-    private Timer mTimer = new Timer();
     private BannerAdapter bannerAdapter;
+    private OnBannerClickListener clickListener;
+    private SlidingPageListener slidingPageListener;
+    private int selectedIndex = -1;
+    private boolean attached;
+    private boolean windowVisible;
+    private boolean touching;
+    private boolean scrolling;
+    private long delay;
+    private long period;
+    private final Runnable advance = this::advancePage;
 
     public BannerLayout(Context context) {
         super(context);
@@ -49,137 +51,198 @@ public class BannerLayout extends FrameLayout implements ViewPager.OnPageChangeL
         initView();
     }
 
-    @TargetApi(value = Build.VERSION_CODES.LOLLIPOP)//21
+    /** 使用指定上下文、布局属性、默认样式属性和样式资源创建视图。 */
     public BannerLayout(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) {
         super(context, attrs, defStyleAttr, defStyleRes);
         initView();
     }
 
 
+    /** 加载轮播视图，整个组件生命周期只注册一次页面监听。 */
     private void initView() {
         LayoutInflater.from(getContext()).inflate(R.layout.banner_view, this);
-        viewPager = (BannerViewPager) findViewById(R.id.vt_banner_id);
-        bannerPointLayout = (BannerPointLayout) findViewById(R.id.vt_banner_point);
-
-
+        viewPager = findViewById(R.id.vt_banner_id);
+        bannerPointLayout = findViewById(R.id.vt_banner_point);
+        viewPager.addOnPageChangeListener(this);
     }
 
-    private List<IBannerEntity> mEntities = new ArrayList<>();
-
-
-    /**
-     * 绑定数据
-     */
-    public void setEntities(List<IBannerEntity> entities,OnBannerImgShowListener callBack) {
-
-        if (callBack==null){
+    /** 绑定数据和图片加载回调，从第一张开始。传 null 或空列表清空轮播。 */
+    public void setEntities(List<IBannerEntity> entities, OnBannerImgShowListener callBack) {
+        int count = entities == null ? 0 : entities.size();
+        if (count > 0 && callBack == null) {
             throw new IllegalStateException("请实现图片加载方法");
         }
-
-        if (entities != null && entities.size() > 0) {
-            mEntities.clear();
-            mEntities.add(entities.get(entities.size() - 1));
-            mEntities.addAll(entities);
-            mEntities.add(entities.get(0));
-
-            bannerPointLayout.setPointCount(mEntities.size() - 2);
-            bannerAdapter = new BannerAdapter(getContext(), mEntities,callBack);
-            viewPager.setAdapter(bannerAdapter);
-            viewPager.addOnPageChangeListener(this);
-            viewPager.setCurrentItem(1);
-            if (entities.size() > 1) {
-                viewPager.setCanScroll(true);
-            } else {
-                viewPager.setCanScroll(false);
-            }
+        removeCallbacks(advance);
+        bannerAdapter = null;
+        viewPager.setAdapter(null);
+        viewPager.setCanScroll(count > 1);
+        bannerPointLayout.setPointCount(count);
+        selectedIndex = -1;
+        scrolling = false;
+        if (count == 0) {
+            return;
         }
+
+        List<IBannerEntity> pages = new ArrayList<>(count + 2);
+        if (count > 1) {
+            pages.add(entities.get(count - 1));
+        }
+        pages.addAll(entities);
+        if (count > 1) {
+            pages.add(entities.get(0));
+        }
+        bannerAdapter = new BannerAdapter(getContext(), pages, callBack);
+        bannerAdapter.setOnBannerClickListener(clickListener);
+        viewPager.setAdapter(bannerAdapter);
+        viewPager.setCurrentItem(count > 1 ? 1 : 0, false);
+        onPageSelected(viewPager.getCurrentItem());
+        restartCountdown(delay);
     }
 
+    /** 滚动过程中不主动切页，避免干扰拖动和惯性动画。 */
     @Override
     public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
+    }
 
-        if (slidingPageListener != null) {
-            slidingPageListener.onPageIndex(position);
+    /** 根据实际数据下标更新指示点，首尾无动画复位时不重复通知。 */
+    @Override
+    public void onPageSelected(int position) {
+        if (bannerAdapter == null || position < 0 || position >= bannerAdapter.getCount()) {
+            return;
         }
-        if (positionOffsetPixels == 0.0) {
-            if (position == mEntities.size() - 1) {
-                viewPager.setCurrentItem(1, false);
-            } else if (position == 0) {
-                viewPager.setCurrentItem(mEntities.size() - 2, false);
-            } else {
-                viewPager.setCurrentItem(position);
+        int index = bannerAdapter.dataIndex(position);
+        if (index != selectedIndex) {
+            selectedIndex = index;
+            bannerPointLayout.setPosition(index);
+            if (slidingPageListener != null) {
+                slidingPageListener.onPageIndex(index);
             }
         }
     }
 
-    @Override
-    public void onPageSelected(int position) {
-        currentPosition = position;
-
-        if (position == mEntities.size() - 1) {
-            bannerPointLayout.setPosition(0);
-        } else if (position == 0) {
-            bannerPointLayout.setPosition(mEntities.size() - 2 - 1);
-        } else {
-            bannerPointLayout.setPosition(position - 1);
-        }
-    }
-
+    /** 滑动期间暂停计时，空闲后把首尾占位页无动画地切回对应的真实页。 */
     @Override
     public void onPageScrollStateChanged(int state) {
-
-    }
-
-    /**
-     * 设置点击事件
-     */
-    public void setOnBannerClickListener(OnBannerClickListener onBannerClickListener) {
-        if (bannerAdapter != null) {
-            bannerAdapter.setOnBannerClickListener(onBannerClickListener);
+        boolean wasScrolling = scrolling;
+        scrolling = state != ViewPager.SCROLL_STATE_IDLE;
+        if (!scrolling && bannerAdapter != null && bannerAdapter.getCount() > 1) {
+            int position = viewPager.getCurrentItem();
+            if (position == 0 || position == bannerAdapter.getCount() - 1) {
+                viewPager.setCurrentItem(bannerAdapter.dataIndex(position) + 1, false);
+            }
+        }
+        // 重新挂载时，旧动画的空闲通知不应覆盖首次等待时间。
+        if (scrolling || wasScrolling) {
+            restartCountdown(period);
         }
     }
 
-    /**默认启动动画的方法*/
+    /** 记录点击回调，重新绑定数据后继续使用，传 null 可移除。 */
+    public void setOnBannerClickListener(OnBannerClickListener listener) {
+        clickListener = listener;
+        if (bannerAdapter != null) {
+            bannerAdapter.setOnBannerClickListener(listener);
+        }
+    }
+
+    /** 首次等待 2 秒，此后每页停留 4 秒。 */
     public void schedule() {
         schedule(2000, 4000);
     }
 
-    private boolean isFirst = false;
-
-    /**可以设置动画间隔时间的方法*/
+    /** 设置首次等待时间和每页停留时间（毫秒），重复调用会替换上次计时。 */
     public void schedule(long delay, long period) {
-        if (mEntities == null || mEntities.size() <= 3) {
-            return;
+        if (delay < 0 || period <= 0) {
+            throw new IllegalArgumentException("首次延迟不能为负，轮播间隔必须大于零");
         }
-        if (!isFirst) {
-            mTimer.schedule(mTimerTask, delay, period);
-            isFirst = true;
+        this.delay = delay;
+        this.period = period;
+        restartCountdown(delay);
+    }
+
+    /** 停止自动轮播，直到再次调用 schedule。 */
+    public void stop() {
+        period = 0;
+        removeCallbacks(advance);
+    }
+
+    /** 仅允许已挂载、可见且没有手势或动画的多图轮播自动翻页。 */
+    private boolean canAdvance() {
+        return period > 0 && attached && !touching && !scrolling
+                && bannerAdapter != null && bannerAdapter.getCount() > 1
+                && windowVisible && isShown();
+    }
+
+    /** 取消上次回调，满足条件时在指定毫秒数后触发一次翻页。 */
+    private void restartCountdown(long millis) {
+        removeCallbacks(advance);
+        if (canAdvance()) {
+            postDelayed(advance, millis);
         }
     }
 
-    private TimerTask mTimerTask = new TimerTask() {
-        @Override
-        public void run() {
-
-            handler.sendEmptyMessage(0);
+    /** 在主线程前进一页，待滑动结束后再计时。 */
+    private void advancePage() {
+        if (canAdvance()) {
+            viewPager.setCurrentItem(viewPager.getCurrentItem() + 1, true);
+            restartCountdown(period);
         }
-    };
+    }
 
-    @SuppressLint("HandlerLeak")
-    private Handler handler = new Handler() {
-        @Override
-        public void handleMessage(Message msg) {
-            super.handleMessage(msg);
-            if (currentPosition != mEntities.size() - 1) {
-                currentPosition = currentPosition + 1;
-                viewPager.setCurrentItem(currentPosition);
-            } else {
-                currentPosition = 0;
-                viewPager.setCurrentItem(0);
-            }
+    /** 触摸期间暂停自动轮播，抬手或取消后重新计时，保留子视图事件分发结果。 */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            touching = true;
+            removeCallbacks(advance);
         }
-    };
+        boolean handled = super.dispatchTouchEvent(event);
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
+                || (action == MotionEvent.ACTION_DOWN && !handled)) {
+            touching = false;
+            restartCountdown(period);
+        }
+        return handled;
+    }
 
+    /** 挂载后按首次等待时间开始轮播。 */
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        attached = true;
+        windowVisible = getWindowVisibility() == VISIBLE;
+        restartCountdown(delay);
+    }
+
+    /** 离开窗口时撤销任务，清除被中断的手势与滑动状态。 */
+    @Override
+    protected void onDetachedFromWindow() {
+        attached = false;
+        touching = false;
+        scrolling = false;
+        removeCallbacks(advance);
+        super.onDetachedFromWindow();
+    }
+
+    /** 窗口进入后台时暂停，重新可见后恢复。 */
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        windowVisible = visibility == VISIBLE;
+        if (attached) {
+            restartCountdown(delay);
+        }
+    }
+
+    /** 自身或父视图可见性改变时重新判断是否需要轮播。 */
+    @Override
+    protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (attached) {
+            restartCountdown(delay);
+        }
+    }
     /**
      * 设置点的位置
      */
@@ -198,11 +261,11 @@ public class BannerLayout extends FrameLayout implements ViewPager.OnPageChangeL
 
 
     public interface SlidingPageListener {
+        /** 选中页变化时返回从零开始的数据下标，不包含首尾占位页。 */
         void onPageIndex(int index);
     }
 
-    private SlidingPageListener slidingPageListener;
-
+    /** 设置选中页监听器，传 null 可移除。 */
     public void setSlidingPageListener(SlidingPageListener slidingPageListener) {
         this.slidingPageListener = slidingPageListener;
     }
