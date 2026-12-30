@@ -1,4 +1,8 @@
-# VtBanner
+<p align="center">
+  <img src="docs/vtbanner.png" width="152" alt="VtBanner">
+</p>
+
+<h1 align="center">VtBanner</h1>
 
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.voctex/banner?label=Maven%20Central)](https://central.sonatype.com/artifact/io.github.voctex/banner)
 
