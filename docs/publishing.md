@@ -23,7 +23,7 @@ macOS 和 Linux 使用 `./gradlew build`。示例应用和轮播库均使用 And
 
 ## 本地验证发布包
 
-本地验证可运行 `./gradlew :banner:publishToMavenLocal`。使用方临时添加 `mavenLocal()` 即可测试本地版本。默认版本由 `banner/build.gradle` 指定，可用 `-PreleaseVersion=2.0.1` 覆盖。本地验证无需发布凭据。
+本地验证可运行 `./gradlew :banner:publishToMavenLocal`。使用方临时添加 `mavenLocal()` 即可测试本地版本。默认版本由 `banner/build.gradle` 指定，可用 `-PreleaseVersion=2.1.0` 覆盖。本地验证无需发布凭据。
 
 ## 首次配置 Maven Central 发布
 
@@ -46,8 +46,8 @@ macOS 和 Linux 使用 `./gradlew build`。示例应用和轮播库均使用 And
 确认 [发布工作流](../.github/workflows/publish.yml) 和待发布代码已提交并推送，且目标版本尚未发布。在待发布的提交上执行以下命令会触发正式发布。
 
 ```bash
-git tag -a v2.0.1 -m "Release VtBanner 2.0.1"
-git push origin v2.0.1
+git tag -a v2.1.0 -m "Release VtBanner 2.1.0"
+git push origin v2.1.0
 ```
 
 仅接受 `v主版本.次版本.修订号` 格式的稳定版标签。工作流去掉开头的 `v` 作为 Maven 版本，无需每次修改 Gradle 文件。构建、测试和 Lint 通过后，工作流只签名并发布 `:banner`，等待 Central 返回已发布状态。普通分支推送不会触发发布。

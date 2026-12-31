@@ -4,12 +4,15 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -25,10 +28,12 @@ import com.bumptech.glide.Priority;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions;
 import com.voctex.banner.BannerLayout;
+import com.voctex.banner.BannerTransition;
 import com.voctex.banner.interfac.IBannerEntity;
 import com.voctex.banner.interfac.OnBannerClickListener;
 import com.voctex.banner.interfac.OnBannerImgShowListener;
 import com.voctex.banners.bean.BannerEntity;
+import com.voctex.banners.indicator.NumericBadgeIndicator;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -53,7 +58,26 @@ public class MainActivity extends AppCompatActivity
             R.string.banner_title_4
     };
 
+    private static final BannerTransition[] TRANSITIONS = {
+            BannerTransition.DEFAULT,
+            BannerTransition.FADE,
+            BannerTransition.DEPTH,
+            BannerTransition.ZOOM_OUT,
+            BannerTransition.SCALE,
+            BannerTransition.CUBE
+    };
+
+    private static final int[] TRANSITION_LABELS = {
+            R.string.transition_default,
+            R.string.transition_fade,
+            R.string.transition_depth,
+            R.string.transition_zoom_out,
+            R.string.transition_scale,
+            R.string.transition_cube
+    };
+
     private boolean emptyBannerLoaded = false;
+    private int selectedTransitionIndex = 2;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -126,7 +150,14 @@ public class MainActivity extends AppCompatActivity
 
         BannerLayout manualBanner = findViewById(R.id.main_bannerlayout);
         manualBanner.setClipToOutline(true);
-        manualBanner.setPointColor(brandBlue, indicatorDim);
+        int badgeMargin = Math.round(12 * getResources().getDisplayMetrics().density);
+        FrameLayout.LayoutParams badgeParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.END
+        );
+        badgeParams.setMargins(badgeMargin, badgeMargin, badgeMargin, badgeMargin);
+        manualBanner.setIndicator(new NumericBadgeIndicator(this), badgeParams);
         manualBanner.setEntities(demoEntities, this);
         manualBanner.setOnBannerClickListener(this);
 
@@ -134,9 +165,11 @@ public class MainActivity extends AppCompatActivity
         autoBanner.setClipToOutline(true);
         autoBanner.setPointColor(brandMint, indicatorDim);
         autoBanner.setPointPotision(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        autoBanner.setPageTransition(TRANSITIONS[selectedTransitionIndex]);
         autoBanner.setEntities(buildDemoEntities(1), this);
         autoBanner.schedule(2000, 3000);
         autoBanner.setOnBannerClickListener(this);
+        initTransitionChips(autoBanner);
 
         BannerLayout emptyBanner = findViewById(R.id.main_bannerlayout_empty);
         emptyBanner.setClipToOutline(true);
@@ -155,6 +188,53 @@ public class MainActivity extends AppCompatActivity
                 toggleButton.setText(R.string.action_load_demo);
             }
         });
+    }
+
+    /** 初始化自动轮播卡片底部的动画预设切换标签。 */
+    private void initTransitionChips(BannerLayout targetBanner) {
+        LinearLayout chipGroup = findViewById(R.id.transition_chip_group);
+        chipGroup.removeAllViews();
+        float density = getResources().getDisplayMetrics().density;
+        int padH = Math.round(12 * density);
+        int padV = Math.round(6 * density);
+        int marginEnd = Math.round(8 * density);
+        int primaryColor = ContextCompat.getColor(this, R.color.colorPrimary);
+
+        List<TextView> chips = new ArrayList<>(TRANSITIONS.length);
+        for (int i = 0; i < TRANSITIONS.length; i++) {
+            final int index = i;
+            TextView chip = new TextView(this);
+            chip.setText(TRANSITION_LABELS[i]);
+            chip.setTextSize(12f);
+            chip.setPadding(padH, padV, padH, padV);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            if (i < TRANSITIONS.length - 1) {
+                params.setMarginEnd(marginEnd);
+            }
+            chip.setLayoutParams(params);
+            chip.setOnClickListener(v -> {
+                selectedTransitionIndex = index;
+                targetBanner.setPageTransition(TRANSITIONS[index]);
+                updateChipStyles(chips, selectedTransitionIndex, primaryColor);
+            });
+            chips.add(chip);
+            chipGroup.addView(chip);
+        }
+        updateChipStyles(chips, selectedTransitionIndex, primaryColor);
+    }
+
+    private void updateChipStyles(List<TextView> chips, int selectedIndex, int primaryColor) {
+        for (int i = 0; i < chips.size(); i++) {
+            TextView chip = chips.get(i);
+            boolean selected = i == selectedIndex;
+            chip.setBackgroundResource(selected
+                    ? R.drawable.bg_action_chip_selected
+                    : R.drawable.bg_action_chip);
+            chip.setTextColor(selected ? Color.WHITE : primaryColor);
+        }
     }
 
     /** 构造本地示例轮播实体列表，支持指定起始偏移展示不同首图。 */

@@ -6,7 +6,7 @@ plugins {
 }
 
 group = 'io.github.voctex'
-version = providers.gradleProperty('releaseVersion').getOrElse('2.0.1')
+version = providers.gradleProperty('releaseVersion').getOrElse('2.1.0')
 
 android {
     namespace = 'com.voctex.banner'

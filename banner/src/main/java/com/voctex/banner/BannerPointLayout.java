@@ -2,13 +2,18 @@ package com.voctex.banner;
 
 import android.content.Context;
 import android.util.AttributeSet;
+import android.view.View;
 import android.widget.LinearLayout;
+
+import androidx.annotation.NonNull;
+
+import com.voctex.banner.interfac.IBannerIndicator;
 
 /**
  * Created by Voctex on 2016/8/27.
- * 点的视图组
+ * 默认圆点指示器视图组
  */
-public class BannerPointLayout extends LinearLayout {
+public class BannerPointLayout extends LinearLayout implements IBannerIndicator {
     public BannerPointLayout(Context context) {
         super(context);
         initView();
@@ -94,6 +99,27 @@ public class BannerPointLayout extends LinearLayout {
         for (int i = 0; i < pointCount; i++) {
             ((BannerPoint) getChildAt(i)).setPointColor(lightColor, dimColor);
         }
+    }
+
+    @NonNull
+    @Override
+    public View getIndicatorView() {
+        return this;
+    }
+
+    @Override
+    public void onPageCountChanged(int count) {
+        setPointCount(count);
+    }
+
+    @Override
+    public void onPageSelected(int position) {
+        setPosition(position);
+    }
+
+    @Override
+    public void setIndicatorColor(int lightColor, int dimColor) {
+        setPointColor(lightColor, dimColor);
     }
     /**
      * 将dip或dp值转换为px值，保证尺寸大小不变

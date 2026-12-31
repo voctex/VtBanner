@@ -5,16 +5,21 @@ import android.util.AttributeSet;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.viewpager.widget.ViewPager;
 
 import com.voctex.banner.interfac.IBannerEntity;
+import com.voctex.banner.interfac.IBannerIndicator;
 import com.voctex.banner.interfac.OnBannerClickListener;
 import com.voctex.banner.interfac.OnBannerImgShowListener;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Created by Voctex on 2016/8/14.
@@ -23,11 +28,26 @@ import java.util.List;
 public class BannerLayout extends FrameLayout implements ViewPager.OnPageChangeListener {
 
     private BannerViewPager viewPager;
-    private BannerPointLayout bannerPointLayout;
+    private BannerPointLayout defaultIndicator;
+    private IBannerIndicator activeIndicator;
+    private ViewGroup indicatorContainer;
     private View placeholderView;
     private BannerAdapter bannerAdapter;
     private OnBannerClickListener clickListener;
     private SlidingPageListener slidingPageListener;
+    @Nullable
+    private ViewPager.PageTransformer pageTransformer;
+    private int defaultIndicatorLeftMargin;
+    private int defaultIndicatorTopMargin;
+    private int defaultIndicatorRightMargin;
+    private int defaultIndicatorBottomMargin;
+    private int indicatorGravity;
+    @Nullable
+    private Integer indicatorLightColor;
+    @Nullable
+    private Integer indicatorDimColor;
+    private boolean indicatorVisible = true;
+    private int pageCount;
     private int selectedIndex = -1;
     private boolean attached;
     private boolean windowVisible;
@@ -64,7 +84,15 @@ public class BannerLayout extends FrameLayout implements ViewPager.OnPageChangeL
         LayoutInflater.from(getContext()).inflate(R.layout.banner_view, this);
         placeholderView = findViewById(R.id.vt_banner_placeholder);
         viewPager = findViewById(R.id.vt_banner_id);
-        bannerPointLayout = findViewById(R.id.vt_banner_point);
+        defaultIndicator = findViewById(R.id.vt_banner_point);
+        activeIndicator = defaultIndicator;
+        indicatorContainer = (ViewGroup) defaultIndicator.getParent();
+        LayoutParams defaultParams = (LayoutParams) defaultIndicator.getLayoutParams();
+        indicatorGravity = defaultParams.gravity;
+        defaultIndicatorLeftMargin = defaultParams.leftMargin;
+        defaultIndicatorTopMargin = defaultParams.topMargin;
+        defaultIndicatorRightMargin = defaultParams.rightMargin;
+        defaultIndicatorBottomMargin = defaultParams.bottomMargin;
         viewPager.addOnPageChangeListener(this);
     }
 
@@ -78,7 +106,8 @@ public class BannerLayout extends FrameLayout implements ViewPager.OnPageChangeL
         bannerAdapter = null;
         viewPager.setAdapter(null);
         viewPager.setCanScroll(count > 1);
-        bannerPointLayout.setPointCount(count);
+        pageCount = count;
+        activeIndicator.onPageCountChanged(count);
         selectedIndex = -1;
         scrolling = false;
         if (placeholderView != null) {
@@ -104,12 +133,19 @@ public class BannerLayout extends FrameLayout implements ViewPager.OnPageChangeL
         restartCountdown(delay);
     }
 
-    /** 滚动过程中不主动切页，避免干扰拖动和惯性动画。 */
+    /** 将真实数据下标的滑动进度同步给当前指示器，滚动过程中不主动切页。 */
     @Override
     public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
+        if (bannerAdapter != null && position >= 0 && position < bannerAdapter.getCount()) {
+            activeIndicator.onPageScrolled(
+                    bannerAdapter.dataIndex(position),
+                    positionOffset,
+                    positionOffsetPixels
+            );
+        }
     }
 
-    /** 根据实际数据下标更新指示点，首尾无动画复位时不重复通知。 */
+    /** 根据实际数据下标更新指示器，首尾无动画复位时不重复通知。 */
     @Override
     public void onPageSelected(int position) {
         if (bannerAdapter == null || position < 0 || position >= bannerAdapter.getCount()) {
@@ -118,7 +154,7 @@ public class BannerLayout extends FrameLayout implements ViewPager.OnPageChangeL
         int index = bannerAdapter.dataIndex(position);
         if (index != selectedIndex) {
             selectedIndex = index;
-            bannerPointLayout.setPosition(index);
+            activeIndicator.onPageSelected(index);
             if (slidingPageListener != null) {
                 slidingPageListener.onPageIndex(index);
             }
@@ -249,19 +285,113 @@ public class BannerLayout extends FrameLayout implements ViewPager.OnPageChangeL
         }
     }
     /**
-     * 设置点的位置
+     * 设置指示器在轮播容器中的对齐位置。
      */
     public void setPointPotision(int gravity) {
-        LayoutParams layoutParams = (LayoutParams) bannerPointLayout.getLayoutParams();
+        indicatorGravity = gravity;
+        View indicatorView = activeIndicator.getIndicatorView();
+        LayoutParams layoutParams = (LayoutParams) indicatorView.getLayoutParams();
         layoutParams.gravity = gravity;
-        bannerPointLayout.setLayoutParams(layoutParams);
+        indicatorView.setLayoutParams(layoutParams);
     }
 
     /**
-     * 设置点的颜色
+     * 设置指示器选中与未选中颜色，对默认圆点及实现 {@link IBannerIndicator#setIndicatorColor(int, int)} 的自定义指示器均生效。
      */
     public void setPointColor(int lightColor, int dimColor) {
-        bannerPointLayout.setPointColor(lightColor, dimColor);
+        indicatorLightColor = lightColor;
+        indicatorDimColor = dimColor;
+        activeIndicator.setIndicatorColor(lightColor, dimColor);
+    }
+
+    /**
+     * 替换指示器视图，传 {@code null} 恢复内置默认圆点指示器。
+     * 若自定义视图已自带 {@link FrameLayout.LayoutParams} 则直接保留，否则沿用当前对齐位置与默认边距。
+     */
+    public void setIndicator(@Nullable IBannerIndicator indicator) {
+        setIndicator(indicator, null);
+    }
+
+    /**
+     * 替换指示器视图并指定布局参数，传 {@code null} 恢复内置默认圆点指示器。
+     * 无论在 {@link #setEntities(List, OnBannerImgShowListener)} 前后调用，都会自动同步总数、当前下标与可见状态。
+     */
+    public void setIndicator(@Nullable IBannerIndicator indicator, @Nullable LayoutParams layoutParams) {
+        IBannerIndicator target = indicator == null ? defaultIndicator : indicator;
+        View targetView = Objects.requireNonNull(
+                target.getIndicatorView(),
+                "自定义指示器的 getIndicatorView() 不能返回 null"
+        );
+
+        LayoutParams resolvedParams = resolveIndicatorLayoutParams(targetView, layoutParams);
+        if (resolvedParams.gravity != LayoutParams.UNSPECIFIED_GRAVITY) {
+            indicatorGravity = resolvedParams.gravity;
+        }
+
+        if (target != activeIndicator) {
+            View oldView = activeIndicator.getIndicatorView();
+            if (oldView.getParent() == indicatorContainer) {
+                indicatorContainer.removeView(oldView);
+            }
+            if (targetView.getParent() instanceof ViewGroup) {
+                ((ViewGroup) targetView.getParent()).removeView(targetView);
+            }
+            indicatorContainer.addView(targetView, resolvedParams);
+            activeIndicator = target;
+        } else {
+            if (targetView.getParent() != indicatorContainer) {
+                if (targetView.getParent() instanceof ViewGroup) {
+                    ((ViewGroup) targetView.getParent()).removeView(targetView);
+                }
+                indicatorContainer.addView(targetView, resolvedParams);
+            } else if (layoutParams != null) {
+                targetView.setLayoutParams(resolvedParams);
+            }
+        }
+
+        targetView.setVisibility(indicatorVisible ? VISIBLE : GONE);
+        if (indicatorLightColor != null && indicatorDimColor != null) {
+            activeIndicator.setIndicatorColor(indicatorLightColor, indicatorDimColor);
+        }
+        activeIndicator.onPageCountChanged(pageCount);
+        if (selectedIndex >= 0 && selectedIndex < pageCount) {
+            activeIndicator.onPageSelected(selectedIndex);
+        }
+    }
+
+    /** 返回当前生效的指示器实例（默认圆点或已替换的自定义指示器）。 */
+    @NonNull
+    public IBannerIndicator getIndicator() {
+        return activeIndicator;
+    }
+
+    /** 控制当前指示器是否可见，替换指示器后会继续保持该可见状态。 */
+    public void setIndicatorVisible(boolean visible) {
+        indicatorVisible = visible;
+        activeIndicator.getIndicatorView().setVisibility(visible ? VISIBLE : GONE);
+    }
+
+    /** 计算新指示器加入容器时应使用的布局参数。 */
+    private LayoutParams resolveIndicatorLayoutParams(View targetView, @Nullable LayoutParams explicitParams) {
+        if (explicitParams != null) {
+            return explicitParams;
+        }
+        ViewGroup.LayoutParams existing = targetView.getLayoutParams();
+        if (existing instanceof LayoutParams) {
+            return (LayoutParams) existing;
+        }
+        LayoutParams params = new LayoutParams(
+                LayoutParams.WRAP_CONTENT,
+                LayoutParams.WRAP_CONTENT,
+                indicatorGravity
+        );
+        params.setMargins(
+                defaultIndicatorLeftMargin,
+                defaultIndicatorTopMargin,
+                defaultIndicatorRightMargin,
+                defaultIndicatorBottomMargin
+        );
+        return params;
     }
 
 
@@ -273,6 +403,58 @@ public class BannerLayout extends FrameLayout implements ViewPager.OnPageChangeL
     /** 设置选中页监听器，传 null 可移除。 */
     public void setSlidingPageListener(SlidingPageListener slidingPageListener) {
         this.slidingPageListener = slidingPageListener;
+    }
+
+    /** 使用内置预设设置轮播切换动画，传 null 或 {@link BannerTransition#DEFAULT} 恢复默认平移。 */
+    public void setPageTransition(@Nullable BannerTransition transition) {
+        if (transition == null || transition == BannerTransition.DEFAULT) {
+            setPageTransformer(false, null);
+            return;
+        }
+        setPageTransformer(transition.isReverseDrawingOrder(), transition.createTransformer());
+    }
+
+    /** 设置自定义页面切换动画，默认按正序绘制，传 null 恢复默认平移。 */
+    public void setPageTransformer(@Nullable ViewPager.PageTransformer transformer) {
+        setPageTransformer(false, transformer);
+    }
+
+    /**
+     * 设置自定义页面切换动画与绘制顺序，传 null 恢复默认平移。
+     * 切换动画时会自动重置已有页面的残留变换属性，避免视觉错位。
+     */
+    public void setPageTransformer(boolean reverseDrawingOrder,
+                                   @Nullable ViewPager.PageTransformer transformer) {
+        this.pageTransformer = transformer;
+        resetPageTransforms();
+        viewPager.setPageTransformer(reverseDrawingOrder, transformer);
+        if (viewPager.getChildCount() > 0) {
+            viewPager.requestLayout();
+        }
+    }
+
+    /** 返回当前生效的页面切换动画，默认平移时返回 null。 */
+    @Nullable
+    public ViewPager.PageTransformer getPageTransformer() {
+        return pageTransformer;
+    }
+
+    /** 清理 ViewPager 子页面上残留的透明度、缩放、位移和旋转属性。 */
+    private void resetPageTransforms() {
+        int count = viewPager.getChildCount();
+        for (int i = 0; i < count; i++) {
+            View child = viewPager.getChildAt(i);
+            child.setAlpha(1f);
+            child.setScaleX(1f);
+            child.setScaleY(1f);
+            child.setTranslationX(0f);
+            child.setTranslationY(0f);
+            child.setRotation(0f);
+            child.setRotationX(0f);
+            child.setRotationY(0f);
+            child.setPivotX(child.getWidth() * 0.5f);
+            child.setPivotY(child.getHeight() * 0.5f);
+        }
     }
 
 
