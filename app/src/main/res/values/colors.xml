@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#3F51B5</color>
-    <color name="colorPrimaryDark">#303F9F</color>
-    <color name="colorAccent">#FF4081</color>
+    <color name="colorPrimary">#1510D8</color>
+    <color name="colorPrimaryDark">#0E0A9E</color>
+    <color name="colorAccent">#00D6A8</color>
+
+    <color name="brand_periwinkle">#6670FF</color>
+    <color name="splash_background">#F7F9FF</color>
+    <color name="page_background">#F4F6FC</color>
+    <color name="card_surface">#FFFFFF</color>
+    <color name="card_stroke">#E5EBF7</color>
+    <color name="text_primary">#161B2E</color>
+    <color name="text_secondary">#667085</color>
+    <color name="indicator_dim">#99FFFFFF</color>
 </resources>

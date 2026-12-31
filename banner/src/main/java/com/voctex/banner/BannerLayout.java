@@ -24,6 +24,7 @@ public class BannerLayout extends FrameLayout implements ViewPager.OnPageChangeL
 
     private BannerViewPager viewPager;
     private BannerPointLayout bannerPointLayout;
+    private View placeholderView;
     private BannerAdapter bannerAdapter;
     private OnBannerClickListener clickListener;
     private SlidingPageListener slidingPageListener;
@@ -61,6 +62,7 @@ public class BannerLayout extends FrameLayout implements ViewPager.OnPageChangeL
     /** 加载轮播视图，整个组件生命周期只注册一次页面监听。 */
     private void initView() {
         LayoutInflater.from(getContext()).inflate(R.layout.banner_view, this);
+        placeholderView = findViewById(R.id.vt_banner_placeholder);
         viewPager = findViewById(R.id.vt_banner_id);
         bannerPointLayout = findViewById(R.id.vt_banner_point);
         viewPager.addOnPageChangeListener(this);
@@ -79,6 +81,9 @@ public class BannerLayout extends FrameLayout implements ViewPager.OnPageChangeL
         bannerPointLayout.setPointCount(count);
         selectedIndex = -1;
         scrolling = false;
+        if (placeholderView != null) {
+            placeholderView.setVisibility(count == 0 ? VISIBLE : GONE);
+        }
         if (count == 0) {
             return;
         }

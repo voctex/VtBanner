@@ -21,14 +21,14 @@ Android 图片轮播控件，支持手势滑动、首尾循环和自动翻页。
 
 | 项目使用的组件库 | 版本 | Gradle 依赖 |
 | --- | --- | --- |
-| AndroidX | **从 2.0.0 开始** | `implementation 'io.github.voctex:banner:2.0.0'` |
+| AndroidX | **最新 2.0.1（从 2.0.0 起）** | `implementation 'io.github.voctex:banner:2.0.1'` |
 | Android Support Library | **最终版 1.0.7** | `implementation 'com.voctex.banner:banner:1.0.7'` |
 
 1.0.7 原发布于 JCenter，需要已有的仓库镜像或本地缓存。迁移到 AndroidX 后，请**替换旧依赖**，不要同时引入两个版本。Java 包名和 XML 控件类名保持不变。
 
 ## 快速接入 AndroidX
 
-2.0.0 要求 `minSdk >= 24`（Android 7.0）和 `compileSdk >= 37`。
+2.0.0 起要求 `minSdk >= 24`（Android 7.0）和 `compileSdk >= 37`。
 
 ### 1. 添加依赖
 
@@ -36,7 +36,7 @@ Android 图片轮播控件，支持手势滑动、首尾循环和自动翻页。
 
 ```gradle
 dependencies {
-    implementation 'io.github.voctex:banner:2.0.0'
+    implementation 'io.github.voctex:banner:2.0.1'
 }
 ```
 
@@ -106,6 +106,7 @@ banner.setEntities(items, (url, image) ->
 
 | 版本 | 主要变化 |
 | --- | --- |
+| 2.0.1 | 替换内置无资源占位底图并支持空状态默认展示，更新示例应用图标、启动页与展示图 |
 | 2.0.0 | 迁移到 AndroidX 和 Maven Central，改进按需加载、手势暂停和首尾切换 |
 | 1.0.7 | 最后一个 Support 版本，支持通过 `IBannerEntity` 接入自定义数据 |
 | 1.0.5 | 优化 `OnBannerImgShowListener` 图片加载回调 |

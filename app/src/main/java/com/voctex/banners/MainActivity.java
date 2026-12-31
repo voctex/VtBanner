@@ -1,91 +1,190 @@
 package com.voctex.banners;
 
-import android.graphics.Color;
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.AnimatorSet;
+import android.animation.ObjectAnimator;
 import android.os.Bundle;
-import androidx.appcompat.app.AppCompatActivity;
+import android.os.SystemClock;
 import android.view.Gravity;
+import android.view.View;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageView;
+import android.widget.TextView;
 import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.splashscreen.SplashScreen;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.Priority;
-import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
-import com.voctex.banner.interfac.IBannerEntity;
-import com.voctex.banners.bean.BannerEntity;
+import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions;
 import com.voctex.banner.BannerLayout;
+import com.voctex.banner.interfac.IBannerEntity;
 import com.voctex.banner.interfac.OnBannerClickListener;
 import com.voctex.banner.interfac.OnBannerImgShowListener;
+import com.voctex.banners.bean.BannerEntity;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class MainActivity extends AppCompatActivity implements OnBannerClickListener, OnBannerImgShowListener {
+public class MainActivity extends AppCompatActivity
+        implements OnBannerClickListener, OnBannerImgShowListener {
 
-    private String[] imgs = {"https://img.zcool.cn/community/0128d7579588680000012e7e04ea1b.png",
-            "https://img.mp.sohu.com/upload/20170622/0413b0b8196c4dff992f23e776f222ea_th.png",
-            "https://img.mp.sohu.com/upload/20170608/3071b0ecd12848ee8af6189c5be0a287_th.png",
-            "https://img4.imgtn.bdimg.com/it/u=312061494,261017842&fm=26&gp=0.jpg",
-            "https://img3.imgtn.bdimg.com/it/u=3067155577,1063155389&fm=214&gp=0.jpg",
-            "https://img.mp.sohu.com/upload/20170622/d98f293dfbaa41a8bac4e4216a0af3b7_th.png",
-            "https://img.mp.sohu.com/upload/20170622/38520b8b41a94610acabf61afc573fbe_th.png"};
+    private static final long SPLASH_HOLD_MILLIS = 350L;
+    private static final long SPLASH_EXIT_MILLIS = 280L;
+
+    private static final int[] DEMO_IMAGES = {
+            R.drawable.banner_demo_1,
+            R.drawable.banner_demo_2,
+            R.drawable.banner_demo_3,
+            R.drawable.banner_demo_4
+    };
+
+    private static final int[] DEMO_TITLES = {
+            R.string.banner_title_1,
+            R.string.banner_title_2,
+            R.string.banner_title_3,
+            R.string.banner_title_4
+    };
+
+    private boolean emptyBannerLoaded = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
+        setupSplashTransition(splashScreen);
+
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        applyWindowInsets();
         initView();
     }
 
-    /** 绑定手动和自动轮播示例，配置指示点、轮播间隔及点击事件。 */
+    /** 保持短暂品牌展示并以平滑缩放淡出动画过渡到主界面。 */
+    private void setupSplashTransition(SplashScreen splashScreen) {
+        long startTime = SystemClock.uptimeMillis();
+        splashScreen.setKeepOnScreenCondition(
+                () -> SystemClock.uptimeMillis() - startTime < SPLASH_HOLD_MILLIS
+        );
+        splashScreen.setOnExitAnimationListener(splashScreenViewProvider -> {
+            View splashView = splashScreenViewProvider.getView();
+            View iconView = splashScreenViewProvider.getIconView();
+
+            ObjectAnimator fadeOut = ObjectAnimator.ofFloat(splashView, View.ALPHA, 1f, 0f);
+            ObjectAnimator scaleX = ObjectAnimator.ofFloat(iconView, View.SCALE_X, 1f, 1.12f);
+            ObjectAnimator scaleY = ObjectAnimator.ofFloat(iconView, View.SCALE_Y, 1f, 1.12f);
+            AnimatorSet animatorSet = new AnimatorSet();
+            animatorSet.playTogether(fadeOut, scaleX, scaleY);
+            animatorSet.setDuration(SPLASH_EXIT_MILLIS);
+            animatorSet.setInterpolator(new DecelerateInterpolator());
+            animatorSet.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    splashScreenViewProvider.remove();
+                }
+            });
+            animatorSet.start();
+        });
+    }
+
+    /** 适配全面屏与 Android 15+ 边到边系统栏内边距，避免顶部与底部被遮挡。 */
+    private void applyWindowInsets() {
+        View content = findViewById(R.id.main_content);
+        int baseStart = content.getPaddingStart();
+        int baseTop = content.getPaddingTop();
+        int baseEnd = content.getPaddingEnd();
+        int baseBottom = content.getPaddingBottom();
+
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.activity_main), (view, insets) -> {
+            Insets bars = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+            );
+            content.setPaddingRelative(
+                    baseStart + bars.left,
+                    baseTop + bars.top,
+                    baseEnd + bars.right,
+                    baseBottom + bars.bottom
+            );
+            return insets;
+        });
+    }
+
+    /** 绑定手动轮播、自动循环轮播与无资源占位底图演示。 */
     private void initView() {
-        BannerLayout bannerLayout = (BannerLayout) findViewById(R.id.main_bannerlayout);
+        int brandBlue = ContextCompat.getColor(this, R.color.colorPrimary);
+        int brandMint = ContextCompat.getColor(this, R.color.colorAccent);
+        int indicatorDim = ContextCompat.getColor(this, R.color.indicator_dim);
 
-        List<IBannerEntity> mList = new ArrayList<>();
-        for (int i = 0; i < imgs.length; i++) {
-            BannerEntity bannerEntity = new BannerEntity();
-            bannerEntity.setAdImg(imgs[i]);
-            mList.add(bannerEntity);
+        List<IBannerEntity> demoEntities = buildDemoEntities(0);
+
+        BannerLayout manualBanner = findViewById(R.id.main_bannerlayout);
+        manualBanner.setClipToOutline(true);
+        manualBanner.setPointColor(brandBlue, indicatorDim);
+        manualBanner.setEntities(demoEntities, this);
+        manualBanner.setOnBannerClickListener(this);
+
+        BannerLayout autoBanner = findViewById(R.id.main_bannerlayout1);
+        autoBanner.setClipToOutline(true);
+        autoBanner.setPointColor(brandMint, indicatorDim);
+        autoBanner.setPointPotision(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        autoBanner.setEntities(buildDemoEntities(1), this);
+        autoBanner.schedule(2000, 3000);
+        autoBanner.setOnBannerClickListener(this);
+
+        BannerLayout emptyBanner = findViewById(R.id.main_bannerlayout_empty);
+        emptyBanner.setClipToOutline(true);
+        emptyBanner.setPointColor(brandBlue, indicatorDim);
+        emptyBanner.setEntities(null, null);
+        emptyBanner.setOnBannerClickListener(this);
+
+        TextView toggleButton = findViewById(R.id.btn_toggle_empty);
+        toggleButton.setOnClickListener(view -> {
+            emptyBannerLoaded = !emptyBannerLoaded;
+            if (emptyBannerLoaded) {
+                emptyBanner.setEntities(buildDemoEntities(2), this);
+                toggleButton.setText(R.string.action_clear_demo);
+            } else {
+                emptyBanner.setEntities(null, null);
+                toggleButton.setText(R.string.action_load_demo);
+            }
+        });
+    }
+
+    /** 构造本地示例轮播实体列表，支持指定起始偏移展示不同首图。 */
+    private List<IBannerEntity> buildDemoEntities(int startOffset) {
+        String resourceBase = "android.resource://" + getPackageName() + "/";
+        List<IBannerEntity> entities = new ArrayList<>(DEMO_IMAGES.length);
+        for (int i = 0; i < DEMO_IMAGES.length; i++) {
+            int idx = (i + startOffset) % DEMO_IMAGES.length;
+            BannerEntity entity = new BannerEntity();
+            entity.setAdResId(DEMO_IMAGES[idx]);
+            entity.setAdImg(resourceBase + DEMO_IMAGES[idx]);
+            entity.setAdTitle(getString(DEMO_TITLES[idx]));
+            entities.add(entity);
         }
-
-        bannerLayout.setEntities(mList,this);
-
-        //-------------------------------------------------------------------------------------------
-
-        BannerLayout bannerLayout1 = (BannerLayout) findViewById(R.id.main_bannerlayout1);
-
-        List<IBannerEntity> mList1 = new ArrayList<>();
-        for (int i = 0; i < imgs.length; i++) {
-            BannerEntity bannerEntity = new BannerEntity();
-            bannerEntity.setAdImg(imgs[i]);
-            mList1.add(bannerEntity);
-        }
-
-        bannerLayout1.setEntities(mList1,this);
-        //指示点颜色和位置也可以在绑定数据前设置
-        bannerLayout1.setPointColor(Color.BLUE, Color.RED);
-        bannerLayout1.setPointPotision(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        //设置无限轮播的起始停顿时间和轮播的间隔时间
-        bannerLayout1.schedule(2000, 3000);
-        //设置轮播的点击事件
-        bannerLayout1.setOnBannerClickListener(this);
-
-
+        return entities;
     }
 
     @Override
     public void onBannerClick(int position, IBannerEntity bean) {
-        Toast.makeText(this, "位置是：" + position, Toast.LENGTH_SHORT).show();
+        String title = bean instanceof BannerEntity ? ((BannerEntity) bean).getAdTitle() : "";
+        String message = getString(R.string.banner_click_toast, position + 1, title);
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
-    /** 将 url 指向的图片加载到轮播视图 imgView，加载失败时显示占位图。 */
+    /** 将 url 指向的图片加载到轮播视图 imgView，加载中或失败时显示品牌占位底图。 */
     @Override
     public void onBannerShow(String url, ImageView imgView) {
         Glide.with(this)
                 .load(url)
                 .centerCrop()
-//                        .transform(new GlideCircleTransform((Context) obj))
                 .priority(Priority.HIGH)
                 .diskCacheStrategy(DiskCacheStrategy.DATA)
                 .placeholder(com.voctex.banner.R.mipmap.pic_banner_load)

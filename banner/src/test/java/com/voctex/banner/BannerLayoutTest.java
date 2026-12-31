@@ -61,11 +61,15 @@ public class BannerLayoutTest {
         }
     }
 
-    /** 验证只加载可见页与相邻页，重绑单图和清空时不会遗留旧页面。 */
+    /** 验证只加载可见页与相邻页，重绑单图和清空时不会遗留旧页面，占位底图按空状态切换。 */
     @Test
     public void rebindAndClear() {
+        View placeholder = banner.findViewById(R.id.vt_banner_placeholder);
+        assertEquals(View.VISIBLE, placeholder.getVisibility());
+
         banner.setEntities(items, loader);
         waitMillis(50);
+        assertEquals(View.GONE, placeholder.getVisibility());
         assertEquals(3, loaded.size());
         assertEquals(3, points.getChildCount());
         pager.setCurrentItem(3, false);
@@ -76,6 +80,7 @@ public class BannerLayoutTest {
         assertEquals(0, pager.getCurrentItem());
         assertEquals(1, points.getChildCount());
         banner.setEntities(null, null);
+        assertEquals(View.VISIBLE, placeholder.getVisibility());
         assertNull(pager.getAdapter());
         assertEquals(0, points.getChildCount());
         assertEquals(0, pager.getChildCount());

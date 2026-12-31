@@ -3,6 +3,14 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
+    <ImageView
+        android:id="@+id/vt_banner_placeholder"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:src="@mipmap/pic_banner_load" />
+
     <view
         android:id="@+id/vt_banner_id"
         class="com.voctex.banner.BannerViewPager"
